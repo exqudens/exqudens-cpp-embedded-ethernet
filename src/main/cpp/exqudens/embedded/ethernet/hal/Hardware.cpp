@@ -3,7 +3,7 @@
 #include "exqudens/embedded/ethernet/hal/Hardware.hpp"
 #include "exqudens/embedded/ethernet/hal/HardwareUtils.hpp"
 #include "main.h"
-#include "exqudens_tcp_echoserver.h"
+#include "tcp_echoserver.h"
 #include "lwip.h"
 
 namespace exqudens {

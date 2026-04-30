@@ -11,10 +11,11 @@ def tcp_ip_client(message: str):
 
         # 3. Send data (must be bytes)
         client.sendall(message.encode())
+        print(f"sent: '{message}'")
 
         # 4. Receive data
         response = client.recv(1024)
-        print(f"Received: {response.decode()}")
+        print(f"received: '{response.decode()}'")
 
     except ConnectionRefusedError:
         print("Server not found or connection refused.")

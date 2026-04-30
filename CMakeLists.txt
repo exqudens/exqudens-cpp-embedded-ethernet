@@ -1,3 +1,6 @@
+message(STATUS "CMAKE_COMMAND: '${CMAKE_COMMAND}'")
+message(STATUS "CMAKE_VERSION: '${CMAKE_VERSION}'")
+
 cmake_minimum_required(VERSION "3.25" FATAL_ERROR)
 
 set(CMAKE_UTIL_FILE "" CACHE STRING "...")
@@ -7,7 +10,6 @@ message(STATUS "USE_CONAN: '${USE_CONAN}'")
 
 string(REPLACE "." ";" PRESET_NAME_ELEMENTS "${PRESET_NAME}")
 if("${USE_CONAN}")
-    message(STATUS "USE_CONAN: '${USE_CONAN}'")
     if("windows" IN_LIST "PRESET_NAME_ELEMENTS")
         find_program(CONAN_COMMAND NAMES "conan.exe" PATHS ENV CONAN_PATH ENV PATH REQUIRED NO_CACHE NO_DEFAULT_PATH)
     else()
@@ -152,9 +154,24 @@ if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
     set(CMAKE_EXECUTABLE_SUFFIX_ASM ".elf")
     set(CMAKE_EXECUTABLE_SUFFIX_C ".elf")
     set(CMAKE_EXECUTABLE_SUFFIX_CXX ".elf")
-    if(EXISTS "${CMAKE_SOURCE_DIR}/flags.cmake")
-        include("${CMAKE_SOURCE_DIR}/flags.cmake")
-    endif()
+
+    # MCU specific flags
+    set(TARGET_FLAGS "-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard ")
+
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${TARGET_FLAGS}")
+    set(CMAKE_ASM_FLAGS "${CMAKE_C_FLAGS} -x assembler-with-cpp -MMD -MP")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -fdata-sections -ffunction-sections -fstack-usage")
+
+    # The cyclomatic-complexity parameter must be defined for the Cyclomatic complexity feature in STM32CubeIDE to work.
+    # However, most GCC toolchains do not support this option, which causes a compilation error; for this reason, the feature is disabled by default.
+    # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fcyclomatic-complexity")
+
+    set(CMAKE_C_FLAGS_DEBUG "-O0 -g3")
+    set(CMAKE_C_FLAGS_RELEASE "-Os -g0")
+    set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g3")
+    set(CMAKE_CXX_FLAGS_RELEASE "-Os -g0")
+
+    set(CMAKE_CXX_FLAGS "${CMAKE_C_FLAGS} -fno-rtti -fno-exceptions -fno-threadsafe-statics")
 else()
     set(CMAKE_C_EXTENSIONS "0")
     set(CMAKE_CXX_STANDARD "20")
@@ -381,10 +398,6 @@ add_custom_target("st-cube-clean"
             DST_FILE "${PROJECT_SOURCE_DIR}/STM32F767XX_FLASH.ld"
             SRC_STRING " (READONLY)"
             DST_STRING ""
-    COMMAND "${CMAKE_COMMAND}" "-P" "cmake/util.cmake" "--" "file_copy_string_from"
-            SRC_FILE "${CUBE_OUTPUT_DIR}/st/cmake/gcc-arm-none-eabi.cmake"
-            DST_FILE "${PROJECT_SOURCE_DIR}/flags.cmake"
-            SRC_STRING "# MCU specific flags"
 
     COMMAND "${CMAKE_COMMAND}" "-E" "rm" "-rf" "${CUBE_OUTPUT_DIR}/st/cmake"
                                                "${CUBE_OUTPUT_DIR}/st/Drivers/CMSIS/Device/ST/STM32F7xx/Source"
@@ -422,10 +435,8 @@ if(NOT "${BUILD_SHARED_LIBS}")
 endif()
 if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
     target_sources("${PROJECT_NAME}-hal" PUBLIC
-        "src/main/c/${BASE_DIR}/hal/LWIP/exqudens_tcp_echoserver.h"
         "src/main/c/${BASE_DIR}/hal/LWIP/tcp_echoserver.h"
         "src/main/c/${BASE_DIR}/hal/LWIP/tcp_echoserver.c"
-        "src/main/c/${BASE_DIR}/hal/LWIP/exqudens_tcp_echoclient.h"
         "src/main/c/${BASE_DIR}/hal/LWIP/tcp_echoclient.h"
         "src/main/c/${BASE_DIR}/hal/LWIP/tcp_echoclient.c"
 
@@ -795,6 +806,9 @@ if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
         "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/c/st/Middlewares/Third_Party/LwIP/src/include>"
         "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/main/c/st/Middlewares/Third_Party/LwIP/system>"
     )
+    target_link_libraries("${PROJECT_NAME}-hal"
+        "m"
+    )
     target_compile_definitions("${PROJECT_NAME}-hal" PUBLIC
         "USE_HAL_DRIVER"
         "STM32F767xx"
@@ -875,6 +889,9 @@ if("gcc-arm" IN_LIST "PRESET_NAME_ELEMENTS")
         "${PROJECT_NAME}"
     )
     set_target_properties("${PROJECT_NAME}-app" PROPERTIES
+        LINK_FLAGS "-T \"${PROJECT_SOURCE_DIR}/STM32F767XX_FLASH.ld\" --specs=nano.specs -Wl,-Map=${PROJECT_NAME}-app.map -Wl,--gc-sections -Wl,--print-memory-usage"
+        ADDITIONAL_CLEAN_FILES "${PROJECT_NAME}-app.map"
+
         RUNTIME_OUTPUT_DIRECTORY                "${PROJECT_BINARY_DIR}/main/bin"
         RUNTIME_OUTPUT_DIRECTORY_RELEASE        "${PROJECT_BINARY_DIR}/main/bin"
         RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_BINARY_DIR}/main/bin"

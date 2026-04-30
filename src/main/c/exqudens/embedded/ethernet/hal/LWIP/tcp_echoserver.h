@@ -30,6 +30,14 @@
 #ifndef __TCP_ECHOSERVER_H__
 #define __TCP_ECHOSERVER_H__
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void tcp_echoserver_init(void);
 
-#endif /* __TCP_ECHOSERVER */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __TCP_ECHOSERVER_H__ */
